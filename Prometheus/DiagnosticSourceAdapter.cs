@@ -1,5 +1,4 @@
-﻿#if NET
-using System.Diagnostics;
+﻿using System.Diagnostics;
 
 namespace Prometheus;
 
@@ -115,4 +114,3 @@ public sealed class DiagnosticSourceAdapter : IDisposable
         }
     }
 }
-#endif
