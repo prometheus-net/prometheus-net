@@ -32,7 +32,7 @@ namespace tester
         {
             _webserverTask =
                 WebHost.CreateDefaultBuilder()
-                .UseUrls($"http://localhost:{TesterConstants.TesterPort}")
+                .UseUrls($"https://localhost:{TesterConstants.TesterPort}")
                 .ConfigureServices(services =>
                 {
                     services.AddGrpc();
@@ -69,10 +69,17 @@ namespace tester
         {
             Task.Run(async delegate
             {
-                using var channel = GrpcChannel.ForAddress($"http://localhost:{TesterConstants.TesterPort}");
-                var client = new Greeter.GreeterClient(channel);
+                try
+                {
+                    using var channel = GrpcChannel.ForAddress($"https://localhost:{TesterConstants.TesterPort}");
+                    var client = new Greeter.GreeterClient(channel);
 
-                await client.SayHelloAsync(new HelloRequest { Name = "Anonymous" });
+                    await client.SayHelloAsync(new HelloRequest { Name = "Anonymous" });
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine(e);
+                }
             });
         }
 

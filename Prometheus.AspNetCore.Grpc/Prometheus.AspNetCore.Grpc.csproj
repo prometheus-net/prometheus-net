@@ -25,14 +25,11 @@
 		<EmbedUntrackedSources>true</EmbedUntrackedSources>
 
 		<!-- NuGet packaging config -->
-		<PackageId>prometheus-net.AspNetCore.Grpc</PackageId>
-		<Authors>sandersaares</Authors>
-		<Company>prometheus-net</Company>
-		<Product>prometheus-net</Product>
-		<Description>ASP.NET Core gRPC integration with Prometheus</Description>
+		<PackageId>prometheus-net.Contrib.Plarium.AspNetCore.Grpc</PackageId>
+		<Authors>sandersaares, Deimos74</Authors>
+		<Description>ASP.NET Core gRPC integration with Prometheus(Fork)</Description>
 		<Copyright>Copyright © prometheus-net developers</Copyright>
-		<PackageProjectUrl>https://github.com/prometheus-net/prometheus-net</PackageProjectUrl>
-		<PackageIcon>prometheus-net-logo.png</PackageIcon>
+		<PackageProjectUrl>https://github.com/Deimos74/prometheus-net</PackageProjectUrl>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageTags>metrics prometheus aspnetcore</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
