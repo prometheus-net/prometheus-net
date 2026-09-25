@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -107,8 +108,8 @@ public sealed class MeterAdapter : IDisposable
 
         _instrumentsConnected.Inc();
 
-        _instrumentPrometheusNames.TryAdd(instrument, TranslateInstrumentNameToPrometheusName(instrument));
-        _instrumentPrometheusHelp.TryAdd(instrument, TranslateInstrumentDescriptionToPrometheusHelp(instrument));
+        _instrumentPrometheusNames.GetValue(instrument, TranslateInstrumentNameToPrometheusName);
+        _instrumentPrometheusHelp.GetValue(instrument, TranslateInstrumentDescriptionToPrometheusHelp);
 
         try
         {
@@ -338,7 +339,11 @@ public sealed class MeterAdapter : IDisposable
 
         // Create the context before taking any locks, to avoid holding the cache too long.
         DeterminePrometheusLabels(tags, out var prometheusLabelNames, out var prometheusLabelValueIndexes);
-        var metricHandle = metricFactory(instrument, _instrumentPrometheusNames[instrument], _instrumentPrometheusHelp[instrument], prometheusLabelNames);
+        var metricHandle = metricFactory(
+            instrument,
+            _instrumentPrometheusNames.GetValue(instrument, TranslateInstrumentNameToPrometheusName),
+            _instrumentPrometheusHelp.GetValue(instrument, TranslateInstrumentDescriptionToPrometheusHelp),
+            prometheusLabelNames);
         var newContext = new MetricContext<TMetricInstance>(metricHandle, prometheusLabelValueIndexes);
 
         cacheLock.EnterWriteLock();
@@ -458,9 +463,9 @@ public sealed class MeterAdapter : IDisposable
         return labelValues[..prometheusLabelValueIndexes.Length];
     }
 
-    // We use these dictionaries to register Prometheus metrics on-demand for different instruments.
-    private static readonly ConcurrentDictionary<Instrument, string> _instrumentPrometheusNames = new();
-    private static readonly ConcurrentDictionary<Instrument, string> _instrumentPrometheusHelp = new();
+    // Cache metadata across adapters without keeping disposed instruments and their callbacks alive.
+    private static readonly ConditionalWeakTable<Instrument, string> _instrumentPrometheusNames = new();
+    private static readonly ConditionalWeakTable<Instrument, string> _instrumentPrometheusHelp = new();
 
     // We use this dictionary to translate tag names on-demand.
     // Immortal set, we assume we do not get an infinite mix of tag names.
