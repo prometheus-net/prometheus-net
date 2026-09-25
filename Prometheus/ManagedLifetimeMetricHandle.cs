@@ -368,7 +368,16 @@ internal abstract class ManagedLifetimeMetricHandle<TChild, TMetricInterface>
             return;
         }
 
-        _ = Task.Run(_reaperFunc);
+        // Expiration can outlive the first measurement's request or host. Do not retain
+        // its ambient state for the lifetime of this background task.
+        if (ExecutionContext.IsFlowSuppressed())
+        {
+            _ = Task.Run(_reaperFunc);
+            return;
+        }
+
+        using (ExecutionContext.SuppressFlow())
+            _ = Task.Run(_reaperFunc);
     }
 
     private async Task Reaper()
