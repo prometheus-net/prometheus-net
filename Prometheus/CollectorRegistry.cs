@@ -30,11 +30,17 @@ public sealed class CollectorRegistry : ICollectorRegistry
     /// If multiple concurrent collections occur, the callback may be called multiple times concurrently.
     /// </summary>
     public void AddBeforeCollectCallback(Action callback)
+        => RegisterBeforeCollectCallback(callback);
+
+    // Adapters with an explicit lifetime must be able to detach from a longer-lived registry.
+    internal IDisposable RegisterBeforeCollectCallback(Action callback)
     {
         if (callback == null)
             throw new ArgumentNullException(nameof(callback));
 
-        _beforeCollectCallbacks.Add(callback);
+        var registration = new BeforeCollectCallbackRegistration(this, callback);
+        _beforeCollectCallbacks.TryAdd(registration, 0);
+        return registration;
     }
 
     /// <summary>
@@ -57,8 +63,30 @@ public sealed class CollectorRegistry : ICollectorRegistry
         _beforeCollectAsyncCallbacks.Add(callback);
     }
 
-    private readonly ConcurrentBag<Action> _beforeCollectCallbacks = [];
+    private readonly ConcurrentDictionary<BeforeCollectCallbackRegistration, byte> _beforeCollectCallbacks = new();
     private readonly ConcurrentBag<Func<CancellationToken, Task>> _beforeCollectAsyncCallbacks = [];
+
+    private sealed class BeforeCollectCallbackRegistration : IDisposable
+    {
+        private readonly CollectorRegistry _registry;
+        private Action? _callback;
+
+        public BeforeCollectCallbackRegistration(CollectorRegistry registry, Action callback)
+        {
+            _registry = registry;
+            _callback = callback;
+        }
+
+        // A callback already read by a concurrent collection may finish after disposal.
+        public void Invoke() => Volatile.Read(ref _callback)?.Invoke();
+
+        public void Dispose()
+        {
+            // Also release the target in snapshots already taken by concurrent collections.
+            Interlocked.Exchange(ref _callback, null);
+            _registry._beforeCollectCallbacks.TryRemove(this, out _);
+        }
+    }
     #endregion
 
     #region Static labels
@@ -305,11 +333,11 @@ public sealed class CollectorRegistry : ICollectorRegistry
 
     private async Task RunBeforeCollectCallbacksAsync(CancellationToken cancel)
     {
-        foreach (var callback in _beforeCollectCallbacks)
+        foreach (var callback in _beforeCollectCallbacks.Keys)
         {
             try
             {
-                callback();
+                callback.Invoke();
             }
             catch (Exception ex)
             {

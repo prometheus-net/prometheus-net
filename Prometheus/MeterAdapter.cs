@@ -61,10 +61,9 @@ public sealed class MeterAdapter : IDisposable
 
         _listener.Start();
 
-        _registry.AddBeforeCollectCallback(delegate
+        _beforeCollectRegistration = _registry.RegisterBeforeCollectCallback(delegate
         {
-            // ICollectorRegistry does not support unregistering the callback, so we just no-op when disposed.
-            // The expected pattern is that any disposal of the pipeline also throws away the ICollectorRegistry.
+            // A concurrent collection may have read this callback before it was unregistered.
             lock (_disposedLock)
                 if (_disposed)
                     return;
@@ -83,6 +82,7 @@ public sealed class MeterAdapter : IDisposable
     private readonly Gauge _instrumentsConnected;
 
     private readonly MeterListener _listener = new MeterListener();
+    private readonly IDisposable _beforeCollectRegistration;
 
     private bool _disposed;
     private readonly object _disposedLock = new();
@@ -97,6 +97,7 @@ public sealed class MeterAdapter : IDisposable
             _disposed = true;
         }
 
+        _beforeCollectRegistration.Dispose();
         _listener.Dispose();
     }
 
